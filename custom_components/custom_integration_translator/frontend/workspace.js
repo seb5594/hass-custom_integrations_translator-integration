@@ -11,6 +11,7 @@ class TranslatorWorkspace extends HTMLElement {
     this.terms = "";
     this.selected = new Set();
     this.search = "";
+    this.integrationSearch = "";
     this.page = 0;
     this.termPreferences = new Map();
     this.provider = "";
@@ -29,6 +30,10 @@ class TranslatorWorkspace extends HTMLElement {
         this.search = e.target.value;
         this.page = 0;
         this.updateRows();
+      }
+      if (e.target.id === "integration-search") {
+        this.integrationSearch = e.target.value;
+        this.updateIntegrationList();
       }
     });
   }
@@ -296,15 +301,60 @@ class TranslatorWorkspace extends HTMLElement {
   }
   listView() {
     const t = this.t.bind(this);
-    const items = this.items.filter(i => !this.hiddenComplete || i.missing || i.conflict || i.error || !i.exists);
     return `<h2>${t("1 · Integration auswählen","1 · Choose an integration")}</h2>
       <label><input id="hide" type="checkbox" ${this.hiddenComplete ? "checked" : ""}> ${t("Verstecke übersetzte Integrationen","Hide translated integrations")}</label>
-      <ul>${items.map(i => `<li><button class="item" data-domain="${escapeHtml(i.domain)}" ${i.error ? "disabled" : ""}>
-        <span>${escapeHtml(i.name)}<small>${escapeHtml(i.domain)}</small></span>
-        <span>${escapeHtml(i.error || (i.conflict ? t("Datei geändert","File changed") :
-          i.missing ? (i.missing === i.count ? t(`Alle ${i.count} fehlen`,`All ${i.count} missing`) : t(`${i.missing} fehlen von ${i.count}`,`${i.missing} missing of ${i.count}`)) :
-          i.count || i.exists ? t("Vollständig","Complete") : t("Keine Quellphrasen","No source phrases")))}</span></button></li>`).join("")}</ul>
-      ${items.length ? "" : t("Keine Integrationen für diesen Filter.","No integrations match this filter.")}`;
+      <label class="search integration-search">${t("Integrationen suchen","Search integrations")}
+        <input id="integration-search" type="search" value="${escapeHtml(this.integrationSearch)}" placeholder="${t("Name oder Domain","Name or domain")}"></label>
+      <div id="integration-list"></div>`;
+  }
+  integrationItems() {
+    const query = this.integrationSearch.trim().toLocaleLowerCase();
+    return this.items.filter(item => (!this.hiddenComplete || item.missing || item.conflict || item.error || !item.exists) &&
+      (!query || [item.name, item.domain].some(value => String(value ?? "").toLocaleLowerCase().includes(query))));
+  }
+  integrationGroups() {
+    const partial = [], missing = [], review = [], complete = [];
+    for (const item of this.integrationItems()) {
+      if (item.missing > 0 && item.count > item.missing) partial.push(item);
+      else if (item.missing > 0) missing.push(item);
+      else if (item.error || item.conflict || !item.exists) review.push(item);
+      else complete.push(item);
+    }
+    const byName = (left, right) => String(left.name || left.domain).localeCompare(
+      String(right.name || right.domain), undefined, {sensitivity:"base"}) ||
+      String(left.domain).localeCompare(String(right.domain));
+    // Small partial gaps are the quickest wins, so surface them first.
+    partial.sort((left, right) => left.missing - right.missing || byName(left, right));
+    missing.sort(byName);
+    review.sort(byName);
+    complete.sort(byName);
+    return [
+      {key:"partial", items:partial, title:this.t("Einige Phrasen fehlen","Some phrases are missing")},
+      {key:"missing", items:missing, title:this.t("Übersetzung fehlt vollständig","No target translation yet")},
+      {key:"review", items:review, title:this.t("Prüfung erforderlich","Needs review")},
+      {key:"complete", items:complete, title:this.t("Vollständig übersetzt","Fully translated")},
+    ].filter(group => group.items.length);
+  }
+  integrationItem(item) {
+    const t = this.t.bind(this);
+    const status = item.error || (item.conflict ? t("Datei geändert","File changed") :
+      item.missing ? (item.missing === item.count ? t(`Alle ${item.count} fehlen`,`All ${item.count} missing`) : t(`${item.missing} fehlen von ${item.count}`,`${item.missing} missing of ${item.count}`)) :
+      item.count || item.exists ? t("Vollständig","Complete") : t("Keine Quellphrasen","No source phrases"));
+    return `<li><button class="item" data-domain="${escapeHtml(item.domain)}" ${item.error ? "disabled" : ""}>
+      <span>${escapeHtml(item.name)}<small>${escapeHtml(item.domain)}</small></span>
+      <span>${escapeHtml(status)}</span></button></li>`;
+  }
+  integrationListMarkup() {
+    const groups = this.integrationGroups();
+    return groups.map(group => `<section class="integration-group" data-group="${group.key}">
+      <h3>${group.title}<small>${group.items.length}</small></h3>
+      <ul>${group.items.map(item => this.integrationItem(item)).join("")}</ul>
+    </section>`).join("") || this.t("Keine Integrationen für diesen Filter.","No integrations match this filter.");
+  }
+  updateIntegrationList() {
+    const container = this.root.querySelector("#integration-list");
+    if (!container) return;
+    container.innerHTML = this.integrationListMarkup();
   }
   editor() {
     const t = this.t.bind(this), item = this.item;
@@ -395,6 +445,7 @@ class TranslatorWorkspace extends HTMLElement {
           this.item ? this.editor() : this.listView()}` : ""}</fieldset></main>
       <footer><a href="https://github.com/seb5594" target="_blank" rel="noopener noreferrer">More Developer's Home Assistant Content</a>
       <a href="https://paypal.me/seb5594" target="_blank" rel="noopener noreferrer">Support work</a><p>Made with 💖 in 🇩🇪</p></footer></article>`;
+    this.updateIntegrationList();
     this.updateRows();
   }
 }
