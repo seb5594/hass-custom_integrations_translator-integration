@@ -101,11 +101,30 @@ test('phrase content remains escaped and an empty source has no pages to navigat
 test('overview distinguishes partial and entirely missing translations', () => {
   const c = workspace();
   c.items = [{domain:'partial',name:'Partial',missing:2,count:5}, {domain:'all',name:'All',missing:2,count:2}];
-  assert.match(c.listView(), /2 missing of 5/);
-  assert.match(c.listView(), /All 2 missing/);
+  assert.match(c.integrationListMarkup(), /2 missing of 5/);
+  assert.match(c.integrationListMarkup(), /All 2 missing/);
   c.ha.language = 'de';
-  assert.match(c.listView(), /2 fehlen von 5/);
-  assert.match(c.listView(), /Alle 2 fehlen/);
+  assert.match(c.integrationListMarkup(), /2 fehlen von 5/);
+  assert.match(c.integrationListMarkup(), /Alle 2 fehlen/);
+});
+test('integration overview searches names and domains and groups quick partial repairs first', () => {
+  const c = workspace();
+  c.hiddenComplete = false;
+  c.items = [
+    {domain:'complete', name:'Complete', missing:0, count:4, exists:true},
+    {domain:'two_missing', name:'Two missing', missing:2, count:8, exists:true},
+    {domain:'one_missing', name:'One missing', missing:1, count:8, exists:true},
+    {domain:'all_missing', name:'All missing', missing:3, count:3, exists:false},
+  ];
+  const markup = c.integrationListMarkup();
+  assert.ok(markup.indexOf('One missing') < markup.indexOf('Two missing'));
+  assert.ok(markup.indexOf('Two missing') < markup.indexOf('All missing'));
+  assert.ok(markup.indexOf('All missing') < markup.indexOf('Complete'));
+  c.integrationSearch = 'two_missing';
+  assert.match(c.integrationListMarkup(), /Two missing/);
+  assert.doesNotMatch(c.integrationListMarkup(), /One missing|Complete/);
+  c.integrationSearch = 'complete';
+  assert.match(c.integrationListMarkup(), /Complete/);
 });
 test('friendly names are protected by default and per-integration edits survive reopening', async () => {
   const c = workspace();

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026.12.12.1
+
+- Add an integration search field that matches friendly names and domains without changing the phrase search.
+- Group the overview by translation state. Integrations with only a few missing phrases are surfaced first and sorted by the smallest remaining gap, followed by integrations without a target translation, review items and complete integrations.
+
 ## 2026.11.20
 
 - Publish the first build of the day without a build suffix. Later builds use .1, .2, and so on.
