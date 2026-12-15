@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.exceptions import HomeAssistantError
 
 from .const import DEEPL, GOOGLE
-from .provider import PROVIDER_TYPES, Provider, UnavailableProvider
+from .provider import PROVIDER_TYPES, UnavailableProvider
 
 CONF_PROVIDERS = "providers"
 CONF_LEGACY_DEEPL = "deepl_entry"
