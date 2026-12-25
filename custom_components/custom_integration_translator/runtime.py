@@ -112,7 +112,7 @@ class Runtime:
             supported = await asyncio.wait_for(
                 self.supported_languages(), timeout=LANGUAGE_CHECK_TIMEOUT
             )
-        except (HomeAssistantError, TimeoutError, OSError, ValueError) as err:
+        except (HomeAssistantError, asyncio.TimeoutError, TimeoutError, OSError, ValueError) as err:
             _LOGGER.debug("Discovery postponed: %s", str(err) or type(err).__name__)
             if self.active and self.language == language:
                 self.overview = None

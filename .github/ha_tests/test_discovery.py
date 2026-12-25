@@ -177,6 +177,30 @@ async def test_stalled_language_check_times_out_without_locking_files(hass):
     runtime.catalog.scan.assert_not_called()
 
 
+@pytest.mark.parametrize("timeout_error", [asyncio.TimeoutError, TimeoutError])
+async def test_language_check_postpones_discovery_on_timeout(hass, timeout_error):
+    entry = SimpleNamespace(data={"deepl_entry": "account"}, options={})
+    runtime = Runtime(hass, entry)
+    runtime.provider.languages = AsyncMock(side_effect=timeout_error)
+    runtime.catalog.scan = Mock()
+    runtime.overview = {"previous": True}
+    await runtime.refresh()
+    assert runtime.overview is None
+    runtime.catalog.scan.assert_not_called()
+    assert not runtime.lock.locked()
+
+
+async def test_language_check_preserves_cancellation(hass):
+    entry = SimpleNamespace(data={"deepl_entry": "account"}, options={})
+    runtime = Runtime(hass, entry)
+    runtime.provider.languages = AsyncMock(side_effect=asyncio.CancelledError)
+    runtime.catalog.scan = Mock()
+    with pytest.raises(asyncio.CancelledError):
+        await runtime.refresh()
+    runtime.catalog.scan.assert_not_called()
+    assert not runtime.lock.locked()
+
+
 async def test_invalid_stored_interval_cannot_trigger_rapid_scans(hass, discovery):
     runtime, _ = discovery
     runtime.entry.options = {"scan_startup": False, "scan_interval_hours": -1}
