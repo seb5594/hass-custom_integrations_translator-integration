@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026.12.26
+
+- Fix background language lookup timeouts on Home Assistant versions using Python 3.10, keeping discovery and file access responsive.
+
 ## 2026.12.12.1
 
 - Add an integration search field that matches friendly names and domains without changing the phrase search.
